@@ -93,7 +93,7 @@ function SideBar(props: Props) {
   const version = useVersion(props.apiConfig);
   return (
     <div className={s.root}>
-      <div className={version.meta && version.premium ? s.logo_singbox : s.logo_meta} />
+      <div className={version.core === 'sing-box' ? s.logo_singbox : s.logo_meta} />
       <div className={s.rows}>
         {pages.map(({ to, iconId, labelText }) => (
           <SideBarRow
