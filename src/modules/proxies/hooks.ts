@@ -663,7 +663,7 @@ type CollapsiblePrefix = 'proxyGroup' | 'proxyProvider';
 
 /**
  * 卡片标题的键盘导航：
- * - Alt+↑ / Alt+↓ 在上一个 / 下一个卡片标题之间移动焦点，不受展开状态影响；
+ * - Alt+PageUp / Alt+PageDown 在上一个 / 下一个卡片标题之间移动焦点，不受展开状态影响；
  * - Esc 收起当前卡片，并把焦点送回它自己的标题。
  *
  * 卡片节点由 Proxies.tsx 的 data-proxy-card / data-proxy-card-name 和
@@ -708,12 +708,14 @@ export function useCardKeyboardNavigation({
         !event.ctrlKey &&
         !event.metaKey &&
         !event.shiftKey &&
-        (event.key === 'ArrowDown' || event.key === 'ArrowUp')
+        (event.key === 'PageDown' || event.key === 'PageUp')
       ) {
+        // 取消浏览器默认行为，并阻止事件继续传播，避免触发其他滚动/导航或页面处理
         event.preventDefault();
+        event.stopPropagation();
         const currentIndex = currentCard ? cards.indexOf(currentCard) : -1;
         const nextIndex =
-          event.key === 'ArrowDown'
+          event.key === 'PageDown'
             ? currentIndex < 0
               ? 0
               : Math.min(cards.length - 1, currentIndex + 1)
