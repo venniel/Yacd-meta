@@ -4,16 +4,34 @@ import { ClashAPIConfig } from '~/types';
 /** VersionData is GET /version reduced to what the UI needs. `version` is absent when the request failed. */
 export type VersionData = {
   version?: string;
-  core: 'mihomo' | 'sing-box';
+  core: 'mihomo' | 'sing-box' | 'concord';
 };
 
 /**
  * toVersionData classifies a raw /version body. sing-box's clash API answers
- * `{ version: "sing-box …", premium: true, meta: true }`; mihomo never sets `premium`, so that
- * flag alone tells them apart. Any other body, including `{}`, is treated as mihomo.
+ * `{ version: "sing-box …", premium: true, meta: true }`; mihomo and concord never set `premium`.
+ * Concord's root endpoint answers `{"hello":"concord"}`, so an optional hello value separates it
+ * from mihomo. Any other body, including `{}`, is treated as mihomo.
  */
-export function toVersionData(raw: { version?: string; premium?: boolean }): VersionData {
-  return { version: raw.version, core: raw.premium === true ? 'sing-box' : 'mihomo' };
+export function toVersionData(
+  raw: { version?: string; premium?: boolean },
+  hello?: string,
+): VersionData {
+  if (raw.premium === true) {
+    return { version: raw.version, core: 'sing-box' };
+  }
+  return { version: raw.version, core: hello === 'concord' ? 'concord' : 'mihomo' };
+}
+
+async function fetchCoreHello(url: string, init: RequestInit): Promise<string | undefined> {
+  try {
+    const res = await fetch(url + '/', init);
+    if (!res.ok) return undefined;
+    const data: { hello?: unknown } = await res.json();
+    return typeof data.hello === 'string' ? data.hello : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Raw GET /version, for callers that need the status and error body rather than a fallback. */
@@ -26,9 +44,9 @@ export async function fetchVersion(
   endpoint: string,
   apiConfig: ClashAPIConfig,
 ): Promise<VersionData> {
-  let json = {};
+  let json: { version?: string; premium?: boolean } = {};
+  const { url, init } = getURLAndInit(apiConfig);
   try {
-    const { url, init } = getURLAndInit(apiConfig);
     const res = await fetch(url + endpoint, init);
     if (res.ok) {
       json = await res.json();
@@ -38,5 +56,6 @@ export async function fetchVersion(
 
     console.log(`failed to fetch ${endpoint}`, err);
   }
-  return toVersionData(json);
+  const hello = json.premium === true ? undefined : await fetchCoreHello(url, init);
+  return toVersionData(json, hello);
 }

@@ -108,7 +108,9 @@ export const ProxyGroup = memo(function ProxyGroup({
     appConfig.autoCloseOldConns,
   );
   const canResumeAutomaticSelection =
-    version.core === 'mihomo' && Boolean(fixed) && ['URLTest', 'Fallback'].includes(type);
+    (version.core === 'mihomo' || version.core === 'concord') &&
+    Boolean(fixed) &&
+    ['URLTest', 'Fallback'].includes(type);
   const itemOnTapCallback = useCallback(
     (proxyName: string) => {
       if (!isSelectable || isResuming) return;

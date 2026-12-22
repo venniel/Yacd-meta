@@ -51,6 +51,22 @@
   }
 }
 
+.logo_concord {
+  margin-top: 12px;
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  @media (max-width: 768px) {
+    display: none;
+  }
+}
+
 .rows {
   @media (max-width: 768px) {
     display: flex;

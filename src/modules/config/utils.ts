@@ -51,4 +51,5 @@ export const TUN_STACK_OPTIONS: SelectOption[] = [
 export const CORE_META: Record<VersionData['core'], { name: string; link: string }> = {
   mihomo: { name: 'mihomo', link: 'https://github.com/MetaCubeX/mihomo' },
   'sing-box': { name: 'sing-box', link: 'https://github.com/SagerNet/sing-box' },
+  concord: { name: 'concord', link: 'https://github.com/concord-net/concord' },
 };

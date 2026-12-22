@@ -91,9 +91,15 @@ function SideBar(props: Props) {
   const location = useLocation();
 
   const version = useVersion(props.apiConfig);
+  const logoClass =
+    version.core === 'sing-box'
+      ? s.logo_singbox
+      : version.core === 'concord'
+        ? s.logo_concord
+        : s.logo_meta;
   return (
     <div className={s.root}>
-      <div className={version.core === 'sing-box' ? s.logo_singbox : s.logo_meta} />
+      <div className={logoClass}>{version.core === 'concord' ? 'concord' : null}</div>
       <div className={s.rows}>
         {pages.map(({ to, iconId, labelText }) => (
           <SideBarRow

@@ -63,10 +63,21 @@ export default function Config({ dispatch, configs, selectedChartStyleIndex, api
     dispatch,
     updateAppConfig,
   });
-  const coreMeta = CORE_META[version.core];
-  // sing-box 的 clash API 只是子集：没有端口、TUN、内核/面板/GEO 升级和重启。
-  // 版本号跟着升级按钮走，sing-box 的版本号放在当前后端里
   const isMihomo = version.core === 'mihomo';
+  const isConcord = version.core === 'concord';
+  const coreMeta = CORE_META[version.core];
+  // sing-box 的 clash API 只是子集；concord 只接受部分 PATCH /configs 字段：
+  // 支持 mixed-port 和 TUN 开关，不支持其它端口、Sniffing、内核/面板/GEO 升级和重启。
+  const portFields = isMihomo
+    ? PORT_FIELDS
+    : isConcord
+      ? PORT_FIELDS.filter((f) => f.key === 'mixed-port')
+      : [];
+  const modeOptions = configState['mode-list']
+    ? configState['mode-list'].map((value) => [value, value])
+    : isConcord
+      ? MODE_OPTIONS.filter(([value]) => value !== 'script')
+      : MODE_OPTIONS;
 
   return (
     <div>
@@ -77,31 +88,24 @@ export default function Config({ dispatch, configs, selectedChartStyleIndex, api
             {t('general')}
           </div>
           <div className={s0.section}>
-            {isMihomo &&
-              PORT_FIELDS.map((f) =>
-                configState[f.key] !== undefined ? (
-                  <div key={f.key}>
-                    <div className={s0.label}>{f.label}</div>
-                    <Input
-                      name={f.key}
-                      value={configState[f.key]}
-                      onChange={({ target: { name, value } }) =>
-                        handleInputOnChange({ name, value })
-                      }
-                      onBlur={handleInputOnBlur}
-                    />
-                  </div>
-                ) : null,
-              )}
+            {portFields.map((f) =>
+              configState[f.key] !== undefined ? (
+                <div key={f.key}>
+                  <div className={s0.label}>{f.label}</div>
+                  <Input
+                    name={f.key}
+                    value={configState[f.key]}
+                    onChange={({ target: { name, value } }) => handleInputOnChange({ name, value })}
+                    onBlur={handleInputOnBlur}
+                  />
+                </div>
+              ) : null,
+            )}
 
             <div>
               <div className={s0.label}>Mode</div>
               <Select
-                options={
-                  configState['mode-list']
-                    ? configState['mode-list'].map((value) => [value, value])
-                    : MODE_OPTIONS
-                }
+                options={modeOptions}
                 selected={
                   configState['mode-list'] ? configState.mode : configState.mode.toLowerCase()
                 }
@@ -118,7 +122,7 @@ export default function Config({ dispatch, configs, selectedChartStyleIndex, api
               />
             </div>
 
-            {isMihomo && (
+            {(isMihomo || isConcord) && (
               <div>
                 <div className={s0.label}>{t('allow_lan')}</div>
                 <div className={s0.wrapSwitch}>
@@ -150,7 +154,7 @@ export default function Config({ dispatch, configs, selectedChartStyleIndex, api
           </div>
         </div>
 
-        {isMihomo && (
+        {(isMihomo || isConcord) && (
           <div className={s0.card}>
             <div className={s0.sectionTitle}>
               <Cpu size={20} />
@@ -168,14 +172,16 @@ export default function Config({ dispatch, configs, selectedChartStyleIndex, api
                   />
                 </div>
               </div>
-              <div>
-                <div className={s0.label}>TUN IP Stack</div>
-                <Select
-                  options={TUN_STACK_OPTIONS}
-                  selected={configState.tun?.stack?.toLowerCase()}
-                  onChange={(e) => handleInputOnChange({ name: 'stack', value: e.target.value })}
-                />
-              </div>
+              {isMihomo && (
+                <div>
+                  <div className={s0.label}>TUN IP Stack</div>
+                  <Select
+                    options={TUN_STACK_OPTIONS}
+                    selected={configState.tun?.stack?.toLowerCase()}
+                    onChange={(e) => handleInputOnChange({ name: 'stack', value: e.target.value })}
+                  />
+                </div>
+              )}
               <div>
                 <div className={s0.label}>Device Name</div>
                 <Input
@@ -184,14 +190,16 @@ export default function Config({ dispatch, configs, selectedChartStyleIndex, api
                   onChange={handleInputOnBlur}
                 />
               </div>
-              <div>
-                <div className={s0.label}>Interface Name</div>
-                <Input
-                  name="interface name"
-                  value={configState['interface-name'] || ''}
-                  onChange={handleInputOnBlur}
-                />
-              </div>
+              {isMihomo && (
+                <div>
+                  <div className={s0.label}>Interface Name</div>
+                  <Input
+                    name="interface name"
+                    value={configState['interface-name'] || ''}
+                    onChange={handleInputOnBlur}
+                  />
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -202,13 +210,13 @@ export default function Config({ dispatch, configs, selectedChartStyleIndex, api
             {t('management')}
           </div>
           <div className={s0.section}>
-            {isMihomo && (
+            {(isMihomo || isConcord) && (
               <div>
                 <div className={s0.label}>{coreMeta.name}</div>
                 {version.version ? (
                   <VersionLine version={version.version} link={coreMeta.link} />
                 ) : null}
-                {coreUpdate ? (
+                {isMihomo && coreUpdate ? (
                   <a
                     className={s0.updateHint}
                     href={coreUpdate.url}
@@ -219,37 +227,41 @@ export default function Config({ dispatch, configs, selectedChartStyleIndex, api
                     {t('new_version_available', { version: coreUpdate.version })}
                   </a>
                 ) : null}
-                <div className={s0.buttonGroup}>
-                  <Button
-                    className={coreUpdate?.channel === 'release' ? s0.withUpdateDot : undefined}
-                    start={<DownloadCloud size={16} />}
-                    label={t('upgrade_core_release')}
-                    isLoading={upgradingChannel === 'release'}
-                    disabled={pendingAction !== null}
-                    onClick={() => runAction('upgrade_core', 'release')}
-                  />
-                  <Button
-                    className={coreUpdate?.channel === 'alpha' ? s0.withUpdateDot : undefined}
-                    start={<DownloadCloud size={16} />}
-                    label={t('upgrade_core_alpha')}
-                    isLoading={upgradingChannel === 'alpha'}
-                    disabled={pendingAction !== null}
-                    onClick={() => runAction('upgrade_core', 'alpha')}
-                  />
-                </div>
+                {isMihomo && (
+                  <div className={s0.buttonGroup}>
+                    <Button
+                      className={coreUpdate?.channel === 'release' ? s0.withUpdateDot : undefined}
+                      start={<DownloadCloud size={16} />}
+                      label={t('upgrade_core_release')}
+                      isLoading={upgradingChannel === 'release'}
+                      disabled={pendingAction !== null}
+                      onClick={() => runAction('upgrade_core', 'release')}
+                    />
+                    <Button
+                      className={coreUpdate?.channel === 'alpha' ? s0.withUpdateDot : undefined}
+                      start={<DownloadCloud size={16} />}
+                      label={t('upgrade_core_alpha')}
+                      isLoading={upgradingChannel === 'alpha'}
+                      disabled={pendingAction !== null}
+                      onClick={() => runAction('upgrade_core', 'alpha')}
+                    />
+                  </div>
+                )}
               </div>
             )}
-            {isMihomo && (
+            {(isMihomo || isConcord) && (
               <div>
                 <div className={s0.label}>Yacd</div>
                 <VersionLine version={__VERSION__} link={YACD_REPO_URL} />
-                <Button
-                  start={<DownloadCloud size={16} />}
-                  label={t('upgrade_ui')}
-                  isLoading={pendingAction === 'upgrade_ui'}
-                  disabled={pendingAction !== null}
-                  onClick={() => runAction('upgrade_ui')}
-                />
+                {isMihomo && (
+                  <Button
+                    start={<DownloadCloud size={16} />}
+                    label={t('upgrade_ui')}
+                    isLoading={pendingAction === 'upgrade_ui'}
+                    disabled={pendingAction !== null}
+                    onClick={() => runAction('upgrade_ui')}
+                  />
+                )}
               </div>
             )}
             <div>
@@ -326,7 +338,7 @@ export default function Config({ dispatch, configs, selectedChartStyleIndex, api
               />
             </div>
 
-            {isMihomo ? null : (
+            {version.core === 'sing-box' && (
               <div>
                 <div className={s0.label}>Yacd</div>
                 <VersionLine version={__VERSION__} link={YACD_REPO_URL} />
@@ -338,7 +350,7 @@ export default function Config({ dispatch, configs, selectedChartStyleIndex, api
                 {t('current_backend')}
                 <p>{`${coreMeta.name} ${apiConfig?.baseURL}`}</p>
               </div>
-              {!isMihomo && version.version ? (
+              {version.core === 'sing-box' && version.version ? (
                 <VersionLine version={version.version} link={coreMeta.link} />
               ) : null}
               <div className={s0.label}>Action</div>
